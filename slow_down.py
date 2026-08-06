@@ -1,7 +1,9 @@
 import numpy as np
 from scipy.stats import landau
 from dataclasses import dataclass
-from numpy.typing import ArrayLike
+from numpy.typing import NDArray
+
+type FloatArrayLike = float | NDArray[np.float64]
 
 m_e = 0.51099895069 # MeV
 r_e = 2.8179403227e-13 # cm
@@ -14,12 +16,12 @@ logten = np.log(10)
 @dataclass
 class Particle:
     """Class to store information about particles.
-    
+
     Attributes
     __________
     Z : int
         Charge number of particle (e.g. Z=1 for protons)
-    m : float 
+    m : float
         Mass of particle in MeV
     """
     Z : int
@@ -32,13 +34,13 @@ class Material:
     Attributes
     __________
     Z : float
-        electron to ion ratio. For uniform materials this will be the charge number of the atoms, for mixed materials it will be the 
-        weighted average of the atomic charges. 
-    dens : float 
-        Number density of atoms in the material in cm^-3. This can be computed from tabular data with dens = 
+        electron to ion ratio. For uniform materials this will be the charge number of the atoms, for mixed materials it will be the
+        weighted average of the atomic charges.
+    dens : float
+        Number density of atoms in the material in cm^-3. This can be computed from tabular data with dens =
         mass_density/(atomic_mass*dalton_to_g).
     I : float
-        Mean excitation energy of the material in  eV 
+        Mean excitation energy of the material in  eV
     n_e : float
         Number density of electrons in the material in cm^-3. This should obey the relation n_e=Z*dens
     x0 : float
@@ -80,18 +82,18 @@ target_db["silicon"] = Material(Z=14, dens=density, I=173, n_e=14*density,
 # polystyrene: TKR insulation material
 atom_mass = 6.5095*dalton_to_g
 density = (23*1000/100**3)/atom_mass
-target_db["foam"] = Material(Z=3.5, dens=density, I=68.7, n_e=3.5*density, 
+target_db["foam"] = Material(Z=3.5, dens=density, I=68.7, n_e=3.5*density,
         x_0=0.1647, x_1=2.5031, a=0.16454, k=3.2224, d_0=0)
 # polyvinyltoluene: TOF scintilator material
 density = 5.17e22 + 4.69e22
-target_db["pvt"] = Material(Z=3.38, dens=density, I=64.7, n_e=3.33e23, 
+target_db["pvt"] = Material(Z=3.38, dens=density, I=64.7, n_e=3.33e23,
       x_0=0.1464, x_1=2.4855, a=0.16101, k=3.2393, d_0=0)
 
 del(atom_mass)
 del(density)
 
-def mpv(beta: ArrayLike, particle: Particle, target: Material, width: float = 1) -> ArrayLike:
-    """Computes the most-probable value of energy deposition in a detector (in MeV) 
+def mpv(beta: FloatArrayLike, particle: Particle, target: Material, width: float = 1) -> FloatArrayLike:
+    """Computes the most-probable value of energy deposition in a detector (in MeV)
     for a particle traveling through a target
 
     Parameters
@@ -100,23 +102,23 @@ def mpv(beta: ArrayLike, particle: Particle, target: Material, width: float = 1)
         veloicty of the particle in units of 'c'
 
     particle : Particle
-        Class containing information about the particle impinging on the target. 
-        
+        Class containing information about the particle impinging on the target.
+
     target : Material
         Class containig information about the target material
-        
+
 
     width : float
-        Path-length for energy deposition in cm 
+        Path-length for energy deposition in cm
 
     Returns
     -------
     edep : array_like
-        MPV for the energy, in MeV, deposited by the particle 
-    
+        MPV for the energy, in MeV, deposited by the particle
+
     """
     gamma = 1/np.sqrt(1-beta**2)
-    xi = (coeff/2)*target.Z*particle.Z*target.dens*width
+    xi = (coeff/2)*target.Z*particle.Z*particle.Z*target.dens*width
     edep = np.log(2*m_e*xi) + 2*np.log(gamma/(target.I*1e-6))
     edep += 0.2
     edep -= beta**2
@@ -124,7 +126,7 @@ def mpv(beta: ArrayLike, particle: Particle, target: Material, width: float = 1)
     edep *= xi/beta**2
     return edep
 
-def mean_loss(beta: ArrayLike, particle: Particle, target: Material) -> ArrayLike:
+def mean_loss(beta: FloatArrayLike, particle: Particle, target: Material) -> FloatArrayLike:
     """Computes the average energy loss rate in MeV/cm using the Bethe-Bloch formula
 
     Parameters
@@ -133,8 +135,8 @@ def mean_loss(beta: ArrayLike, particle: Particle, target: Material) -> ArrayLik
         veloicty of the particle in units of 'c'
 
     particle : Particle
-        Class containing information about the particle impinging on the target. 
-        
+        Class containing information about the particle impinging on the target.
+
     target : Material
         Class containig information about the target material
 
@@ -142,7 +144,7 @@ def mean_loss(beta: ArrayLike, particle: Particle, target: Material) -> ArrayLik
     -------
     de_dx : array_like
         Average energy loss rate in MeV/cm for particle traveling through target
-    
+
     """
     gamma = 1/np.sqrt(1-beta**2)
     W_max = (2*m_e*(beta*gamma)**2)/(1 + 2*gamma*m_e/particle.m + (m_e/particle.m)**2)
@@ -154,9 +156,9 @@ def mean_loss(beta: ArrayLike, particle: Particle, target: Material) -> ArrayLik
     de_dx += (alpha/(4*np.pi))*(np.log(2*gamma) - np.log(2*W_max/m_e)/3)*np.log(2*W_max/m_e)**2
     de_dx *= coeff*target.dens*target.Z*(particle.Z**2)
     return de_dx
-    
 
-def density_effect(beta: ArrayLike, gamma: ArrayLike, target: Material) -> ArrayLike:
+
+def density_effect(beta: FloatArrayLike, gamma: FloatArrayLike, target: Material) -> FloatArrayLike:
     """Computes the density-effect correction to energy loss using the Sternheimer parameterization
 
     Parameters
@@ -165,8 +167,8 @@ def density_effect(beta: ArrayLike, gamma: ArrayLike, target: Material) -> Array
         veloicty of the particle in units of 'c'
 
     gamma : array_like
-        Lorentz factor corresponding to input beta 
-        
+        Lorentz factor corresponding to input beta
+
     target : Material
         Class containig information about the target material
 
@@ -174,7 +176,7 @@ def density_effect(beta: ArrayLike, gamma: ArrayLike, target: Material) -> Array
     -------
     delta : array_like
         Density effect correction to energy loss
-    
+
     """
     x = np.log10(beta*gamma)
     C = 1 + 2*np.log(1e-6*target.I*alpha/m_e) - np.log(4*np.pi*target.n_e*(r_e**3))
@@ -197,22 +199,22 @@ def _density_vec(x: np.ndarray, C: np.ndarray, target: Material) -> np.ndarray:
     delta[mask] += target.a*(target.x_1-x[mask])**target.k
     return delta
 
-def _landau_params(beta: ArrayLike, particle: Particle, target: Material, width: float = 1) -> tuple:
+def _landau_params(beta: float, particle: Particle, target: Material, width: float = 1) -> tuple[float,float]:
     """computes the parameters for the energy loss distriubtion
-    
+
     Parameters
     ----------
     beta : array_like
         veloicty of the particle in units of 'c'
 
     particle : Particle
-        Class containing information about the particle impinging on the target. 
-        
+        Class containing information about the particle impinging on the target.
+
     target : Material
         Class containig information about the target material
-        
+
     width : float
-        Path-length for energy deposition in cm 
+        Path-length for energy deposition in cm
 
     Returns
     -------
@@ -222,26 +224,26 @@ def _landau_params(beta: ArrayLike, particle: Particle, target: Material, width:
         "scale" of the landau distribution according to scipy's parameterization
     """
     xi = (coeff/2)*target.Z*particle.Z*target.dens*width/beta**2
-    loc = mpv(beta, particle, target, wid) + xi*np.log(np.pi/2)
+    loc = mpv(beta, particle, target, width) + xi*np.log(np.pi/2)
     scale = xi*np.pi/2
     return loc, scale
 
 def make_landau(beta: float, particle: Particle, target: Material, width: float = 1) -> landau:
-    """prepares an instance of scipy's landau class 
-    
+    """prepares an instance of scipy's landau class
+
     Parameters
     ----------
     beta : array_like
         veloicty of the particle in units of 'c'
 
     particle : Particle
-        Class containing information about the particle impinging on the target. 
-        
+        Class containing information about the particle impinging on the target.
+
     target : Material
         Class containig information about the target material
-        
+
     width : float
-        Path-length for energy deposition in cm 
+        Path-length for energy deposition in cm
 
     Returns
     -------
@@ -249,31 +251,30 @@ def make_landau(beta: float, particle: Particle, target: Material, width: float 
         instance of scipy's landau distribution
     """
     return landau(*_landau_params(beta, particle, target, width))
-    
-def landau_rng(N: int, beta: float, particle: Particle, target: Material, width: float = 1) -> np.ndarray:
-    """samples a landau distribution 
-    
+
+def landau_rng(N: int, beta: float, particle: Particle, target: Material, width: float = 1) -> NDArray[np.float64]:
+    """samples a landau distribution
+
     Parameters
     ----------
     N : int
         number of samples to generate
-        
+
     beta : float
         veloicty of the particle in units of 'c'
 
     particle : Particle
-        Class containing information about the particle impinging on the target. 
-        
+        Class containing information about the particle impinging on the target.
+
     target : Material
         Class containig information about the target material
-        
+
     width : float
-        Path-length for energy deposition in cm 
+        Path-length for energy deposition in cm
 
     Returns
     -------
     samples : np.ndarray
         array of expected energy depositions in MeV
     """
-
     return landau.rvs(*_landau_params(beta, particle, target, width), size=N)
